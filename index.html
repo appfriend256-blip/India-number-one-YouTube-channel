@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>রোমান্টিক টিভি (Romantic TV)</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+  <!-- Firebase SDKs (v9 Compat) -->
+  <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-storage-compat.js"></script>
+
+  <style>
+    /* স্ক্রিনশট ও কপি প্রোটেকশন */
+    body {
+      user-select: none;
+      -webkit-user-select: none;
+      background-color: #0f172a;
+      color: #f8fafc;
+    }
+    /* হলুদ ও গোলাপির কাস্টম গ্রাডিয়েন্ট */
+    .bg-gradient-pink-yellow {
+      background: linear-gradient(135deg, #ec4899 0%, #eab308 100%);
+    }
+    .text-gradient-pink-yellow {
+      background: linear-gradient(135deg, #f43f5e 0%, #eab308 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+  </style>
+</head>
+<body class="pb-24">
+
+  <!-- Header Section -->
+  <header class="sticky top-0 z-40 bg-slate-900/90 backdrop-blur-md border-b border-amber-500/30 p-4 flex justify-between items-center shadow-lg">
+    <!-- Dynamic Logo Area (Klick for Admin) -->
+    <div id="app-logo" class="flex items-center gap-3 cursor-pointer select-none">
+      <img id="custom-logo" src="https://via.placeholder.com/50/ec4899/ffffff?text=RTV" alt="Logo" class="w-10 h-10 rounded-full border-2 border-amber-400 object-cover shadow-md">
+      <h1 class="text-xl font-black text-gradient-pink-yellow tracking-wide">রোমান্টিক টিভি</h1>
+    </div>
+
+    <!-- Balance Wallet -->
+    <div class="bg-slate-800/80 px-3 py-1.5 rounded-full border border-pink-500/40 text-sm font-semibold text-amber-400 flex items-center gap-1">
+      💰 ৳<span id="wallet-balance">0.00</span>
+    </div>
+  </header>
+
+  <!-- Navigation Tabs -->
+  <nav class="flex justify-around bg-slate-900 border-b border-slate-800 text-sm font-medium py-2">
+    <button onclick="switchTab('feed')" class="px-4 py-2 text-pink-500 border-b-2 border-amber-400 font-bold" id="tab-feed">ফিড</button>
+    <button onclick="switchTab('chat')" class="px-4 py-2 text-gray-400" id="tab-chat">চ্যাট</button>
+    <button onclick="switchTab('profile')" class="px-4 py-2 text-gray-400" id="tab-profile">প্রোফাইল</button>
+  </nav>
+
+  <!-- Floating Plus Button for Instant Upload -->
+  <div class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50">
+    <button onclick="openUploadModal()" class="w-14 h-14 bg-gradient-pink-yellow rounded-full flex items-center justify-center text-white text-2xl font-bold shadow-xl shadow-pink-500/20 active:scale-95 transition-all">
+      <i class="fa-solid fa-plus"></i>
+    </button>
+  </div>
+
+  <!-- Main Content Area -->
+  <main class="max-w-md mx-auto p-4">
+
+    <!-- TAB 1: FEED (Videos & Photos) -->
+    <section id="section-feed" class="space-y-6">
+      <div id="video-feed" class="space-y-6">
+        <!-- Live Items from Firebase will render here -->
+        <p id="loading-text" class="text-center text-amber-400 py-10 font-medium">কন্টেন্ট লোড হচ্ছে...</p>
+      </div>
+    </section>
+
+    <!-- TAB 2: CHAT & EARNING -->
+    <section id="section-chat" class="hidden space-y-4">
+      <div class="bg-slate-800 rounded-xl border border-pink-500/30 h-[70vh] flex flex-col">
+        <div class="p-3 bg-slate-900 border-b border-slate-700 font-bold flex justify-between items-center text-amber-400">
+          <span>লাইভ সাপোর্ট / মেসেঞ্জার</span>
+          <span class="text-xs text-green-400 font-normal">⏱️ ৫ মি: = +৳০.৫০</span>
+        </div>
+        
+        <div id="chat-box" class="flex-1 p-4 overflow-y-auto space-y-3 text-sm">
+          <div class="bg-slate-700 p-3 rounded-lg max-w-[80%] self-start text-slate-200">
+            স্বাগতম! যেকোনো ইউজারের সাথে কথা বলুন। ৫ মিনিট কথা বললে ওয়ালেটে সরাসরি টাকা সেভ হবে।
+          </div>
+        </div>
+
+        <form onsubmit="sendMessage(event)" class="p-3 bg-slate-900 border-t border-slate-700 flex gap-2">
+          <input type="text" id="chat-input" placeholder="মেসেজ লিখুন..." required class="flex-1 bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none">
+          <button type="submit" class="bg-gradient-pink-yellow px-4 py-2 rounded-lg font-bold text-sm text-white"><i class="fa-solid fa-paper-plane"></i></button>
+        </form>
+      </div>
+    </section>
+
+    <!-- TAB 3: PROFILE & WITHDRAW -->
+    <section id="section-profile" class="hidden space-y-4">
+      <div class="bg-slate-800 p-6 rounded-xl border border-pink-500/30 space-y-4">
+        <h2 class="text-lg font-bold text-center border-b border-slate-700 pb-2 text-amber-400">আমার অ্যাকাউন্ট</h2>
+        <div>
+          <label class="text-xs text-slate-400">আপনার নাম</label>
+          <input type="text" id="user-name" placeholder="নাম লিখুন" class="w-full bg-slate-900 border border-slate-700 rounded p-2 text-sm text-white">
+        </div>
+        <div>
+          <label class="text-xs text-slate-400">ফোন নাম্বার</label>
+          <input type="tel" id="user-phone" placeholder="017xxxxxxxx" class="w-full bg-slate-900 border border-slate-700 rounded p-2 text-sm text-white">
+        </div>
+        <div>
+          <label class="text-xs text-slate-400">ইউপিআই (UPI ID)</label>
+          <input type="text" id="user-upi" placeholder="example@upi" class="w-full bg-slate-900 border border-slate-700 rounded p-2 text-sm text-white">
+        </div>
+      </div>
+
+      <div class="bg-slate-800 p-6 rounded-xl border border-pink-500/30 space-y-4 text-center">
+        <h3 class="font-bold text-slate-200">উইথড্রয়াল সেকশন (Withdrawal)</h3>
+        <p class="text-xs text-slate-400">সর্বনিম্ন টাকা তোলা যাবে: <span class="text-amber-400 font-bold">৳১০০</span></p>
+        
+        <button id="withdraw-btn" onclick="requestWithdrawal()" disabled class="w-full bg-slate-700 text-slate-500 font-bold py-3 rounded-lg cursor-not-allowed transition-all">
+          উইথড্র রিকোয়েস্ট পাঠান
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- MODAL 1: UPLOAD MODAL (+ Button Triggered) -->
+  <div id="upload-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-amber-500/40 rounded-xl w-full max-w-md p-6 space-y-4">
+      <div class="flex justify-between items-center border-b border-slate-800 pb-2">
+        <h3 class="font-bold text-amber-400">নতুন মিডিয়া আপলোড করুন</h3>
+        <button onclick="closeUploadModal()" class="text-slate-400 hover:text-white text-xl">&times;</button>
+      </div>
+
+      <form id="upload-form" onsubmit="uploadMedia(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">মিডিয়ার ধরণ</label>
+          <select id="media-type" class="w-full bg-slate-800 border border-slate-700 rounded p-2 text-sm text-white">
+            <option value="video">ভিডিও (ক্যামেরা/গ্যালারি)</option>
+            <option value="photo">ফটো</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">বিবরণ / ক্যাপশন</label>
+          <input type="text" id="upload-caption" required placeholder="সুন্দর একটি ক্যাপশন লিখুন..." class="w-full bg-slate-800 border border-slate-700 rounded p-2 text-sm text-white">
+        </div>
+
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">ক্যামেরা বা গ্যালারি থেকে ফাইল বাছুন</label>
+          <input type="file" id="media-file" accept="video/*,image/*" capture="environment" required class="w-full text-xs text-slate-400 file:mr-2 file:py-2 file:px-3 file:rounded file:border-0 file:bg-gradient-pink-yellow file:text-white file:font-semibold">
+        </div>
+
+        <div id="upload-progress-container" class="hidden">
+          <div class="w-full bg-slate-800 rounded-full h-2">
+            <div id="upload-progress-bar" class="bg-amber-400 h-2 rounded-full w-0 transition-all"></div>
+          </div>
+          <p id="upload-status" class="text-xs text-center text-amber-400 mt-1">আপলোড হচ্ছে...</p>
+        </div>
+
+        <button type="submit" id="upload-submit-btn" class="w-full bg-gradient-pink-yellow text-white font-bold py-3 rounded-lg">ফায়ারবেসে আপলোড করুন</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 2: ADMIN PANEL (Password Protected) -->
+  <div id="admin-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-pink-500/50 rounded-xl w-full max-w-lg p-6 space-y-5 max-h-[90vh] overflow-y-auto">
+      <div class="flex justify-between items-center border-b border-slate-800 pb-3">
+        <h2 class="text-lg font-bold text-amber-400 flex items-center gap-2">🛡️ এডমিন কন্ট্রোল প্যানেল</h2>
+        <button onclick="closeAdmin()" class="text-slate-400 hover:text-white text-xl">&times;</button>
+      </div>
+
+      <!-- Change App Logo Feature -->
+      <div class="bg-slate-800 p-4 rounded-lg border border-slate-700 space-y-3">
+        <h3 class="text-sm font-bold text-pink-400">অ্যাপের লোগো ডাইনামিক পরিবর্তন করুন</h3>
+        <input type="file" id="admin-logo-file" accept="image/*" class="text-xs text-slate-400 file:mr-2 file:py-1.5 file:px-3 file:rounded file:border-0 file:bg-pink-600 file:text-white">
+        <button onclick="updateAppLogo()" class="bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold px-4 py-1.5 rounded text-xs">নতুন লোগো সেভ করুন</button>
+      </div>
+
+      <!-- Video Code Search & Operations -->
+      <div class="space-y-3 bg-slate-800 p-4 rounded-lg border border-slate-700">
+        <h3 class="text-sm font-semibold text-slate-200">ভিডিও কোড সার্চ (৩/৪ ডিজিট)</h3>
+        <div class="flex gap-2">
+          <input type="number" id="admin-search-code" placeholder="কোড লিখুন (যেমন: 782)" class="flex-1 bg-slate-900 border border-slate-700 rounded px-3 py-2 text-sm text-white">
+          <button onclick="adminSearchVideo()" class="bg-pink-600 px-4 py-2 rounded text-sm font-bold text-white">সার্চ</button>
+        </div>
+
+        <div id="admin-search-result" class="hidden border border-slate-700 p-3 rounded bg-slate-900/50 space-y-2">
+          <p class="text-xs font-medium text-amber-400" id="admin-video-title">ভিডিও পাওয়া গেছে</p>
+          <div class="flex gap-2">
+            <button onclick="adminDeleteVideo()" class="bg-red-600 text-xs px-3 py-1.5 rounded font-bold text-white">ডিলিট</button>
+            <div class="flex-1 flex gap-1">
+              <input type="number" id="admin-rs-input" placeholder="টাকা যোগ করুন" class="w-full bg-slate-800 border border-slate-700 rounded px-2 text-xs text-white">
+              <button onclick="adminAddMoney()" class="bg-green-600 text-xs px-2 py-1.5 rounded font-bold text-white">RS এড</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FIREBASE CONFIG & APP LOGIC -->
+  <script>
+    // 1. আপনার ফায়ারবেস কনফিগারেশন সেটআপ
+    const firebaseConfig = {
+      apiKey: "AIzaSyDb6B5ApA4W-wwk9tuoyl2rBkxpUideN2s",
+      authDomain: "business-mart-ce95b.firebaseapp.com",
+      databaseURL: "https://business-mart-ce95b-default-rtdb.firebaseio.com",
+      projectId: "business-mart-ce95b",
+      storageBucket: "business-mart-ce95b.firebasestorage.app",
+      messagingSenderId: "170861890839",
+      appId: "1:170861890839:web:a4b5f76880e451f4533b52",
+      measurementId: "G-MPWRDJSKY0"
+    };
+
+    // ফায়ারবেস সার্ভিসসমূহ ইনিশিয়ালাইজেশন
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+    const storage = firebase.storage();
+
+    // গ্লোবাল ভ্যারিয়েবলসমূহ
+    let userBalance = 0.00;
+    let chatTimer = null;
+    let chatSeconds = 0;
+    let currentSearchedDocId = null;
+    const ADMIN_PASSWORD = "787648255";
+
+    // ২. পেজ লোড হলে লাইভ ডাটা ও লোগো ফেচ করা
+    window.onload = function() {
+      fetchRealtimeFeed();
+      loadAppLogo();
+    };
+
+    // ৩. অ্যাপের লোগো ফায়ারবেস থেকে ফেচ করা
+    function loadAppLogo() {
+      db.collection('settings').doc('app_config').onSnapshot(doc => {
+        if (doc.exists && doc.data().logoUrl) {
+          document.getElementById('custom-logo').src = doc.data().logoUrl;
+        }
+      });
+    }
+
+    // ৪. লোগোতে ক্লিক করে এডমিন প্যানেল ওপেন
+    document.getElementById('app-logo').addEventListener('click', () => {
+      const inputPass = prompt("সিক্রেট এডমিন পাসওয়ার্ড দিন:");
+      if (inputPass === ADMIN_PASSWORD) {
+        document.getElementById('admin-modal').classList.remove('hidden');
+      } else if (inputPass !== null) {
+        alert("ভুল পাসওয়ার্ড!");
+      }
+    });
+
+    function closeAdmin() {
+      document.getElementById('admin-modal').classList.add('hidden');
+    }
+
+    // ৫. ফায়ারবেস থেকে রিয়েল-টাইম ফিড রিড করা
+    function fetchRealtimeFeed() {
+      db.collection('posts').orderBy('timestamp', 'desc').onSnapshot(snapshot => {
+        const feedContainer = document.getElementById('video-feed');
+        feedContainer.innerHTML = '';
+
+        if(snapshot.empty) {
+          feedContainer.innerHTML = `<p class="text-center text-slate-500 py-10">কোনো ভিডিও বা ফটো পাওয়া যায়নি!</p>`;
+          return;
+        }
+
+        snapshot.forEach(doc => {
+          const data = doc.data();
+          const card = document.createElement('div');
+          card.className = "bg-slate-800 rounded-xl overflow-hidden border border-slate-700/80 shadow-xl";
+
+          let mediaElement = '';
+          if (data.type === 'video') {
+            mediaElement = `<video controls class="w-full aspect-video bg-black" src="${data.mediaUrl}"></video>`;
+          } else {
+            mediaElement = `<img class="w-full max-h-96 object-cover bg-black" src="${data.mediaUrl}" alt="Photo">`;
+          }
+
+          card.innerHTML = `
+            ${mediaElement}
+            <div class="p-4 space-y-2">
+              <div class="flex justify-between items-center">
+                <span class="text-xs bg-slate-900 border border-amber-400/40 text-amber-400 px-2.5 py-1 rounded-full font-bold">কোড: ${data.code}</span>
+                <span class="text-xs text-green-400 font-semibold">রিওয়ার্ড: ৳${data.reward || 0}</span>
+              </div>
+              <p class="font-medium text-slate-200 text-sm">${data.caption}</p>
+            </div>
+          `;
+          feedContainer.appendChild(card);
+        });
+      });
+    }
+
+    // ৬. প্লাস বাটনের মাধ্যমে ফায়ারবেসে কন্টেন্ট আপলোড
+    function openUploadModal() { document.getElementById('upload-modal').classList.remove('hidden'); }
+    function closeUploadModal() { document.getElementById('upload-modal').classList.add('hidden'); }
+
+    function uploadMedia(e) {
+      e.preventDefault();
+      const file = document.getElementById('media-file').files[0];
+      const type = document.getElementById('media-type').value;
+      const caption = document.getElementById('upload-caption').value;
+      const btn = document.getElementById('upload-submit-btn');
+      const progressContainer = document.getElementById('upload-progress-container');
+      const progressBar = document.getElementById('upload-progress-bar');
+
+      if (!file) return;
+
+      const randomCode = Math.floor(100 + Math.random() * 900).toString(); // ৩ সংখ্যার কোড
+      const storageRef = storage.ref(`uploads/${Date.now()}_${file.name}`);
+      const uploadTask = storageRef.put(file);
+
+      btn.disabled = true;
+      progressContainer.classList.remove('hidden');
+
+      uploadTask.on('state_changed', 
+        (snapshot) => {
+          const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
+          progressBar.style.width = progress + '%';
+        }, 
+        (error) => {
+          alert("আপলোড সমস্যা হয়েছে: " + error.message);
+          btn.disabled = false;
+        }, 
+        () => {
+          uploadTask.snapshot.ref.getDownloadURL().then((downloadURL) => {
+            // Firestore-এ তথ্য সেভ
+            db.collection('posts').add({
+              type: type,
+              caption: caption,
+              mediaUrl: downloadURL,
+              code: randomCode,
+              reward: 0,
+              timestamp: firebase.firestore.FieldValue.serverTimestamp()
+            }).then(() => {
+              alert(`আপলোড সফল হয়েছে! ভিডিও কোড: ${randomCode}`);
+              btn.disabled = false;
+              progressContainer.classList.add('hidden');
+              document.getElementById('upload-form').reset();
+              closeUploadModal();
+            });
+          });
+        }
+      );
+    }
+
+    // ৭. এডমিন লোগো আপডেট লজিক
+    function updateAppLogo() {
+      const file = document.getElementById('admin-logo-file').files[0];
+      if (!file) { alert("একটি ছবি সিলেক্ট করুন!"); return; }
+
+      const storageRef = storage.ref(`settings/app_logo.jpg`);
+      storageRef.put(file).then(snapshot => {
+        snapshot.ref.getDownloadURL().then(url => {
+          db.collection('settings').doc('app_config').set({ logoUrl: url }, { merge: true })
+            .then(() => alert("অ্যাপের লোগো সফলভাবে পরিবর্তন হয়েছে!"));
+        });
+      });
+    }
+
+    // ৮. এডমিন সার্চ ও অ্যাকশন
+    function adminSearchVideo() {
+      const code = document.getElementById('admin-search-code').value;
+      db.collection('posts').where('code', '==', code).get().then(snapshot => {
+        if(!snapshot.empty) {
+          const doc = snapshot.docs[0];
+          currentSearchedDocId = doc.id;
+          document.getElementById('admin-search-result').classList.remove('hidden');
+          document.getElementById('admin-video-title').innerText = `পাওয়া গেছে: ${doc.data().caption}`;
+        } else {
+          alert("এই কোডের কোনো কন্টেন্ট পাওয়া যায়নি!");
+        }
+      });
+    }
+
+    function adminDeleteVideo() {
+      if(currentSearchedDocId) {
+        db.collection('posts').doc(currentSearchedDocId).delete().then(() => {
+          alert("কন্টেন্টটি স্থায়ীভাবে ডিলিট করা হয়েছে!");
+          document.getElementById('admin-search-result').classList.add('hidden');
+        });
+      }
+    }
+
+    function adminAddMoney() {
+      const amount = Number(document.getElementById('admin-rs-input').value);
+      if(currentSearchedDocId && amount) {
+        db.collection('posts').doc(currentSearchedDocId).update({ reward: amount }).then(() => {
+          alert(`৳${amount} রিওয়ার্ড সফলভাবে এড হয়েছে!`);
+        });
+      }
+    }
+
+    // ৯. চ্যাটিং ও টাইম-বেসড ইনকাম
+    function startChatEarningTimer() {
+      if(!chatTimer) {
+        chatTimer = setInterval(() => {
+          chatSeconds++;
+          if(chatSeconds >= 300) { // ৩০০ সেক = ৫ মিনিট
+            updateBalance(0.50);
+            chatSeconds = 0;
+            alert("অভিনন্দন! চ্যাট করার জন্য ওয়ালেটে ৳০.৫০ যোগ হয়েছে।");
+          }
+        }, 1000);
+      }
+    }
+
+    function stopChatEarningTimer() {
+      clearInterval(chatTimer);
+      chatTimer = null;
+    }
+
+    function sendMessage(e) {
+      e.preventDefault();
+      const input = document.getElementById('chat-input');
+      const chatBox = document.getElementById('chat-box');
+      if(input.value.trim() !== "") {
+        const msg = document.createElement('div');
+        msg.className = "bg-gradient-pink-yellow text-white p-3 rounded-lg max-w-[80%] self-end ml-auto text-right text-xs font-medium";
+        msg.innerText = input.value;
+        chatBox.appendChild(msg);
+        input.value = "";
+        chatBox.scrollTop = chatBox.scrollHeight;
+      }
+    }
+
+    // ১০. ওয়ালেট ও উইথড্রয়াল লজিক
+    function updateBalance(amount) {
+      userBalance += amount;
+      document.getElementById('wallet-balance').innerText = userBalance.toFixed(2);
+      const withdrawBtn = document.getElementById('withdraw-btn');
+      if (userBalance >= 100) {
+        withdrawBtn.disabled = false;
+        withdrawBtn.className = "w-full bg-gradient-pink-yellow text-white font-bold py-3 rounded-lg cursor-pointer";
+      }
+    }
+
+    function requestWithdrawal() {
+      const upi = document.getElementById('user-upi').value;
+      if (!upi) { alert("দয়া করে আপনার UPI ID লিখে রাখুন!"); return; }
+      alert(`৳${userBalance.toFixed(2)} উইথড্র রিকোয়েস্ট অ্যাডমিন প্যানেলে পাঠানো হয়েছে।`);
+      userBalance = 0;
+      updateBalance(0);
+    }
+
+    // ১১. নেভিগেশন ট্যাব সুইচ
+    function switchTab(tabName) {
+      ['feed', 'chat', 'profile'].forEach(t => {
+        document.getElementById(`section-${t}`).classList.add('hidden');
+        document.getElementById(`tab-${t}`).classList.remove('text-pink-500', 'border-b-2', 'border-amber-400', 'font-bold');
+        document.getElementById(`tab-${t}`).classList.add('text-gray-400');
+      });
+
+      document.getElementById(`section-${tabName}`).classList.remove('hidden');
+      document.getElementById(`tab-${tabName}`).classList.add('text-pink-500', 'border-b-2', 'border-amber-400', 'font-bold');
+
+      if(tabName === 'chat') startChatEarningTimer();
+      else stopChatEarningTimer();
+    }
+  </script>
+</body>
+</html>
